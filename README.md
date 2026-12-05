@@ -48,7 +48,7 @@ The tests use a fake model and a fake person, so they need neither Ollama nor in
 
 Limits: this asks about the tools you list in `NEEDS_APPROVAL`, nothing else. A tool you forget to list runs without asking. Small local models
 sometimes write a placeholder such as `[temperature]` into the email, which is exactly why you read the arguments before typing `y`.
-We also tried `qwen3:4b` (about 2.5 GB): in two runs it printed its own reasoning text, and in one of them it never called a tool, so this project uses `qwen3`. We did not check why.
+We also tried `qwen3:4b` (about 2.5 GB): in 6 of 6 runs it printed its own reasoning text into the answer even with `think=False`, so this project uses `qwen3`. We did not check why.
 When the weather lookup failed (city "Wakanda"), `qwen3` still asked to email a body with a placeholder (`{temperature}`): another reason to read before you type `y`.
 Typing anything except `y` or `yes` (a typo, or Enter) counts as no, and so does a closed keyboard input.
 Tool calling: https://docs.ollama.com/capabilities/tool-calling
