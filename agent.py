@@ -12,7 +12,7 @@ from tools import AVAILABLE, NEEDS_APPROVAL, TOOLS
 DEFAULT_MODEL = "qwen3"
 DEFAULT_TASK = "Check the current temperature in Pune and email it to rahul@example.com."
 MAX_CALLS = 6   # stop a runaway loop
-DENIED = "The user said NO. This action was NOT done. Do not try it again. Tell the user it was not done."
+DENIED = "The user said NO, so this action was NOT done. Do not try it again. Tell the user it was not done because they said no."
 
 
 def ask_person(name, args):
@@ -20,7 +20,11 @@ def ask_person(name, args):
     print(f"\nThe agent wants to run: {name}")
     for key, value in args.items():
         print(f"  {key}: {value}")
-    return input("Allow this? [y/n] ").strip().lower() in ("y", "yes")
+    try:
+        answer = input("Allow this? [y/n] ")
+    except EOFError:      # no keyboard (for example the input was closed): the safe answer is no
+        return False
+    return answer.strip().lower() in ("y", "yes")   # anything else, even a typo, counts as no
 
 
 def run_tool(name, args, ask_fn):
@@ -29,7 +33,10 @@ def run_tool(name, args, ask_fn):
         return f"Unknown tool: {name}"
     if name in NEEDS_APPROVAL and not ask_fn(name, args):
         return DENIED
-    return str(AVAILABLE[name](**args))
+    try:
+        return str(AVAILABLE[name](**args))
+    except Exception as error:      # for example the model sent the wrong argument names
+        return f"The tool failed: {error}"
 
 
 def run_agent(task, model=DEFAULT_MODEL, chat_fn=chat, ask_fn=ask_person, log=print):

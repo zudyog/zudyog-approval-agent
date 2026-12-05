@@ -77,3 +77,38 @@ def test_full_run_weather_then_email_with_yes(monkeypatch):
 def test_runaway_loop_stops():
     chat_fn = lambda **kw: reply(calls=[call("get_weather", city="x")])
     assert run_agent("t", chat_fn=chat_fn, ask_fn=lambda n, a: True, log=lambda s: None) == "Stopped: too many tool calls."
+
+
+def test_wrong_arguments_do_not_crash_the_agent(monkeypatch):
+    monkeypatch.setitem(agent.AVAILABLE, "get_weather", lambda city: "x")
+    assert run_tool("get_weather", {"town": "Pune"}, lambda n, a: True).startswith("The tool failed")
+
+
+def test_wrong_arguments_are_checked_after_approval_not_before(monkeypatch):
+    asked = []
+    run_tool("send_email", {"to": "a@b.com"}, lambda n, a: asked.append(n) or False)   # missing subject, body
+    assert asked == ["send_email"]
+
+
+def test_two_risky_calls_in_one_reply_each_ask(monkeypatch):
+    monkeypatch.setitem(agent.AVAILABLE, "send_email", lambda **kw: "sent")
+    chat_fn = fake_model(
+        reply(calls=[call("send_email", to="a@b.com", subject="S", body="B"), call("send_email", to="c@d.com", subject="S", body="B")]),
+        reply("done"),
+    )
+    asked = []
+    run_agent("t", chat_fn=chat_fn, ask_fn=lambda n, a: asked.append(a["to"]) or True, log=lambda s: None)
+    assert asked == ["a@b.com", "c@d.com"]
+
+
+def test_ask_person_yes_variants_and_everything_else_is_no(monkeypatch, capsys):
+    for typed, expected in [("y", True), (" YES ", True), ("n", False), ("", False), ("yep", False), ("ok", False)]:
+        monkeypatch.setattr("builtins.input", lambda prompt, t=typed: t)
+        assert agent.ask_person("send_email", {"to": "a@b.com"}) is expected
+    assert "to: a@b.com" in capsys.readouterr().out   # the person is shown the arguments
+
+
+def test_ask_person_without_keyboard_is_no(monkeypatch):
+    def closed(prompt): raise EOFError
+    monkeypatch.setattr("builtins.input", closed)
+    assert agent.ask_person("send_email", {}) is False
